@@ -77,7 +77,7 @@ Aplikasi menerapkan operasi CRUD (*Create, Read, Update, Delete*) pada data-data
 
 ## Struktur Database
 
-Database yang digunakan bernama `klinik_alifa` dan terdiri dari 19 tabel yang saling berelasi untuk mendukung proses operasional klinik dan apotek.
+Database yang digunakan bernama `klinik_alifa` dan terdiri dari 18 tabel yang saling berelasi untuk mendukung proses operasional klinik dan apotek.
 
 Salah satu tabel tambahan yang digunakan adalah `Detail_Penjualan_Obat`, yang berfungsi mencatat rincian obat pada transaksi penjualan langsung, termasuk jumlah obat yang terjual.
 
