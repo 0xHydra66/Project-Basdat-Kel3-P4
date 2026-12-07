@@ -212,8 +212,3 @@ klinik_alifa/
 
 9. Pilih akun atau peran pengguna untuk mencoba aplikasi.
 
-## Catatan
-
-- Aplikasi dikembangkan untuk keperluan demonstrasi dan pembelajaran Mata Kuliah Basis Data.
-- Gunakan data simulasi saat melakukan demonstrasi.
-- Sesuaikan konfigurasi koneksi database dengan lingkungan komputer masing-masing.
