@@ -128,8 +128,8 @@ klinik_alifa/
 │   └── helpers.php
 │
 ├── database/
-│   └── patch_klinik_alifa.sql
-│
+│   ├── patch_klinik_alifa_sql
+│   └── klinik_alifa_sql
 ├── dokter/
 │   ├── antrean.php
 │   ├── hapus_rekam.php
