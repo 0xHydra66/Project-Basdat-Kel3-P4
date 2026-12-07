@@ -6,9 +6,9 @@ Aplikasi web berbasis **PHP Native** dan **PostgreSQL** untuk mengelola proses o
 
 | **Nama** | **NIM** |
 |---|---|
-| Syaikhul Akbar | [Isi NIM] |
-| Ghania Fayyaza Safwa | [Isi NIM] |
-| Reyfando Aulia | [Isi NIM] |
+| Syaikhul Akbar | M0403251019 |
+| Ghania Fayyaza Safwa |  M0403251066 |
+| Reyfando Aulia | M0403251105 |
 
 ## Teknologi yang Digunakan
 
