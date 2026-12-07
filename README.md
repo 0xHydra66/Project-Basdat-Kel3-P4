@@ -75,19 +75,29 @@ Aplikasi menerapkan operasi CRUD (*Create, Read, Update, Delete*) pada data-data
 - **Update:** Memperbarui data pasien, kunjungan, pemeriksaan, status resep, persediaan, dan pembayaran.
 - **Delete:** Menghapus data tertentu sesuai hak akses dan aturan relasi database.
 
-## Struktur Database
+## Struktur Folder
 
-Database yang digunakan bernama `klinik_alifa` dan terdiri dari 18 tabel yang saling berelasi untuk mendukung proses operasional klinik dan apotek.
-
-Salah satu tabel tambahan yang digunakan adalah `Detail_Penjualan_Obat`, yang berfungsi mencatat rincian obat pada transaksi penjualan langsung, termasuk jumlah obat yang terjual.
-
-Database menggunakan beberapa constraint untuk menjaga integritas data, seperti:
-
-- **PRIMARY KEY (PK):** Mengidentifikasi setiap data secara unik.
-- **FOREIGN KEY (FK):** Menghubungkan tabel yang saling berelasi.
-- **UNIQUE:** Mencegah duplikasi pada kolom tertentu.
-- **NOT NULL:** Memastikan kolom wajib memiliki nilai.
-- **CHECK:** Membatasi nilai berdasarkan aturan tertentu.
+```text
+klinik_alifa/
+├── admin/
+│   ├── kunjungan/
+│   └── pelanggan/
+├── apoteker/
+│   ├── obat/
+│   └── resep/
+├── assets/
+│   ├── css/
+│   └── js/
+├── config/
+├── database/
+├── dokter/
+├── kasir/
+├── layout/
+└── manajer/
+    ├── jadwal/
+    ├── layanan/
+    └── pegawai/
+```
 
 ## Cara Setup Database
 
