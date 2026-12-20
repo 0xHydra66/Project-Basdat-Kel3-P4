@@ -1,5 +1,3 @@
--- ======================= (A) CREATE TABLE ============================
-
 -- 1. Pelanggan
 CREATE TABLE Pelanggan (
     id_pelanggan CHAR(10) PRIMARY KEY,
@@ -106,7 +104,8 @@ CREATE TABLE Detail_Layanan_Kunjungan (
  
 -- 12. Rekam_Medis
 CREATE TABLE Rekam_Medis (
-    id_kunjungan CHAR(10) PRIMARY KEY,
+    id_rekam_medis CHAR(10) PRIMARY KEY,
+    id_kunjungan CHAR(10) NOT NULL UNIQUE,
     id_tenaga_medis CHAR(10) NOT NULL,
     diagnosa TEXT NOT NULL,
     tindakan_medis TEXT NOT NULL,
@@ -125,11 +124,11 @@ CREATE TABLE Obat (
     tgl_kedaluwarsa DATE NOT NULL
 );
  
--- 14. Resep_Obat
+-- 14. Resep_Obat (REVISI: id_rekam_medis -> id_kunjungan, id_pelanggan dihapus)
 CREATE TABLE Resep_Obat (
     id_resep CHAR(10) PRIMARY KEY,
     id_kunjungan CHAR(10) NOT NULL UNIQUE,
-    id_apoteker CHAR(10),   -- REVISI Fase 4: boleh NULL (diisi saat apoteker memproses resep)
+    id_apoteker CHAR(10) NOT NULL,
     tgl_resep DATE NOT NULL,
     status_proses VARCHAR(15) NOT NULL DEFAULT 'Menunggu' CHECK (
         status_proses IN ('Menunggu', 'Diproses', 'Selesai')
@@ -137,7 +136,7 @@ CREATE TABLE Resep_Obat (
     status_penebusan VARCHAR(15) NOT NULL DEFAULT 'Belum Ditebus' CHECK (
         status_penebusan IN ('Belum Ditebus', 'Sudah Ditebus')
     ),
-    FOREIGN KEY (id_kunjungan) REFERENCES Rekam_Medis(id_kunjungan) ON DELETE CASCADE,
+    FOREIGN KEY (id_kunjungan) REFERENCES Kunjungan(id_kunjungan) ON DELETE CASCADE,
     FOREIGN KEY (id_apoteker) REFERENCES Apoteker(id_pegawai) ON DELETE CASCADE
 );
  
@@ -153,64 +152,48 @@ CREATE TABLE Detail_Resep_Obat (
     FOREIGN KEY (id_obat) REFERENCES Obat(id_obat) ON DELETE CASCADE
 );
  
--- 16. Tagihan_Medis
-CREATE TABLE Tagihan_Medis (
-    no_tagihan_medis CHAR(10) PRIMARY KEY,
-    id_kunjungan CHAR(10) NOT NULL UNIQUE,
+-- 16. Tagihan (BARU - Superclass dari Tagihan_Medis dan Tagihan_Obat)
+CREATE TABLE Tagihan (
+    no_tagihan CHAR(10) PRIMARY KEY,
     tgl_tagihan DATE NOT NULL,
     total_biaya NUMERIC NOT NULL CHECK (total_biaya >= 0),
     status_pembayaran VARCHAR(15) NOT NULL DEFAULT 'Belum Lunas' CHECK (
         status_pembayaran IN ('Belum Lunas', 'Lunas', 'Batal')
-    ),
+    )
+);
+ 
+-- 17. Tagihan_Medis (Subclass dari Tagihan)
+CREATE TABLE Tagihan_Medis (
+    no_tagihan CHAR(10) PRIMARY KEY,
+    id_kunjungan CHAR(10) NOT NULL UNIQUE,
+    FOREIGN KEY (no_tagihan) REFERENCES Tagihan(no_tagihan) ON DELETE CASCADE,
     FOREIGN KEY (id_kunjungan) REFERENCES Kunjungan(id_kunjungan) ON DELETE CASCADE
 );
  
--- 17. Tagihan_Obat
+-- 18. Tagihan_Obat (Subclass dari Tagihan)
+--     id_resep boleh NULL: pelanggan yang membeli obat tanpa resep
 CREATE TABLE Tagihan_Obat (
-    no_tagihan_obat CHAR(10) PRIMARY KEY,
-    id_resep CHAR(10) UNIQUE,   -- REVISI Fase 4: boleh NULL (penjualan obat tanpa resep)
+    no_tagihan CHAR(10) PRIMARY KEY,
+    id_resep CHAR(10) UNIQUE,
     id_pelanggan CHAR(10) NOT NULL,
-    tgl_penebusan DATE NOT NULL,
-    total_biaya NUMERIC NOT NULL CHECK (total_biaya >= 0),
-    status_pembayaran VARCHAR(15) NOT NULL DEFAULT 'Belum Lunas' CHECK (
-        status_pembayaran IN ('Belum Lunas', 'Lunas', 'Batal')
-    ),
+    FOREIGN KEY (no_tagihan) REFERENCES Tagihan(no_tagihan) ON DELETE CASCADE,
     FOREIGN KEY (id_resep) REFERENCES Resep_Obat(id_resep) ON DELETE CASCADE,
     FOREIGN KEY (id_pelanggan) REFERENCES Pelanggan(id_pelanggan) ON DELETE CASCADE
 );
  
--- 18. Pembayaran
+-- 19. Pembayaran (REVISI: satu FK no_tagihan ke Tagihan)
 CREATE TABLE Pembayaran (
     id_pembayaran CHAR(10) PRIMARY KEY,
-    no_tagihan_medis CHAR(10),
-    no_tagihan_obat CHAR(10),
+    no_tagihan CHAR(10) NOT NULL,
     id_kasir CHAR(10) NOT NULL,
     tgl_bayar DATE NOT NULL,
     jumlah_bayar NUMERIC NOT NULL CHECK (jumlah_bayar > 0),
     metode_pembayaran VARCHAR(10) NOT NULL CHECK (
         metode_pembayaran IN ('Tunai', 'Transfer', 'Debit', 'QRIS')
     ),
-    FOREIGN KEY (no_tagihan_medis) REFERENCES Tagihan_Medis(no_tagihan_medis) ON DELETE CASCADE,
-    FOREIGN KEY (no_tagihan_obat) REFERENCES Tagihan_Obat(no_tagihan_obat) ON DELETE CASCADE,
-    FOREIGN KEY (id_kasir) REFERENCES Kasir(id_pegawai) ON DELETE CASCADE,
-    CONSTRAINT chk_pembayaran_eksklusif CHECK (
-        (no_tagihan_medis IS NOT NULL AND no_tagihan_obat IS NULL) OR
-        (no_tagihan_medis IS NULL AND no_tagihan_obat IS NOT NULL)
-    )
+    FOREIGN KEY (no_tagihan) REFERENCES Tagihan(no_tagihan) ON DELETE CASCADE,
+    FOREIGN KEY (id_kasir) REFERENCES Kasir(id_pegawai) ON DELETE CASCADE
 );
-
--- 19. Detail_Penjualan_Obat (rincian obat pada Tagihan_Obat tanpa resep)
-CREATE TABLE Detail_Penjualan_Obat (
-    no_tagihan_obat CHAR(10) NOT NULL,
-    id_obat CHAR(10) NOT NULL,
-    jumlah INT NOT NULL CHECK (jumlah > 0),
-    subtotal_harga NUMERIC NOT NULL CHECK (subtotal_harga >= 0),
-    PRIMARY KEY (no_tagihan_obat, id_obat),
-    FOREIGN KEY (no_tagihan_obat) REFERENCES Tagihan_Obat(no_tagihan_obat) ON DELETE CASCADE,
-    FOREIGN KEY (id_obat) REFERENCES Obat(id_obat) ON DELETE CASCADE
-);
-
--- ======================= (B) INSERT DATA =============================
 
 -- 1. INSERT DATA PELANGGAN
 INSERT INTO Pelanggan (id_pelanggan, nama_pelanggan, no_telepon, alamat)
@@ -220,8 +203,8 @@ VALUES
 ('PL-2600003', 'Budi Santoso', '081234567803', 'Jl. Pajajaran No. 20, Bogor'),
 ('PL-2600004', 'Dewi Anggraini', '081234567804', 'Jl. Raya Cibanteng No. 5, Bogor'),
 ('PL-2600005', 'Rizky Pratama', '081234567805', 'Jl. Babakan No. 8, Bogor');
-
-
+ 
+ 
 -- 2. INSERT DATA PASIEN
 INSERT INTO Pasien (id_pelanggan, tgl_lahir, jenis_kelamin, golongan_darah, no_rm)
 VALUES
@@ -230,8 +213,8 @@ VALUES
 ('PL-2600003', '2000-01-15', 'L', 'B+', '26000003'),
 ('PL-2600004', '2003-11-30', 'P', 'AB+', '26000004'),
 ('PL-2600005', '1995-06-05', 'L', 'O-', '26000005');
-
-
+ 
+ 
 -- 3. INSERT DATA PEGAWAI
 INSERT INTO Pegawai (id_pegawai, nama_pegawai, no_telepon, status_kepegawaian)
 VALUES
@@ -255,8 +238,8 @@ VALUES
 ('PG-2600018', 'Rangga Saputra', '081234567828', 'Tetap'),
 ('PG-2600019', 'Nisa Khairunnisa', '081234567829', 'Tetap'),
 ('PG-2600020', 'Arif Kurniawan', '081234567830', 'Kontrak');
-
-
+ 
+ 
 -- 4. INSERT DATA STAF_ADMINISTRASI
 INSERT INTO Staf_Administrasi (id_pegawai, posisi_kerja)
 VALUES
@@ -265,8 +248,8 @@ VALUES
 ('PG-2600003', 'Petugas Pendaftaran'),
 ('PG-2600004', 'Administrasi Umum'),
 ('PG-2600005', 'Petugas Rekam Medis');
-
-
+ 
+ 
 -- 5. INSERT DATA TENAGA_MEDIS
 INSERT INTO Tenaga_Medis (id_pegawai, no_str, no_sip, spesialisasi)
 VALUES
@@ -275,8 +258,8 @@ VALUES
 ('PG-2600008', '111972210123458', 'DG11732503003113', 'Dokter Gigi'),
 ('PG-2600009', '112962210123459', 'DR11742504005214', 'Dokter Kulit'),
 ('PG-2600010', '111952210123460', 'DR11082505006315', 'Dokter Umum');
-
-
+ 
+ 
 -- 6. INSERT DATA APOTEKER
 INSERT INTO Apoteker (id_pegawai, no_str, no_sipa)
 VALUES
@@ -285,8 +268,8 @@ VALUES
 ('PG-2600013', '1102962300123453', 'AP11732503001923'),
 ('PG-2600014', '1101932300123454', 'AP11742504001924'),
 ('PG-2600015', '1102972400123455', 'AP11082505001925');
-
-
+ 
+ 
 -- 7. INSERT DATA KASIR
 INSERT INTO Kasir (id_pegawai, no_mesin_kasir)
 VALUES
@@ -295,8 +278,8 @@ VALUES
 ('PG-2600018', 103),
 ('PG-2600019', 104),
 ('PG-2600020', 105);
-
-
+ 
+ 
 -- 8. INSERT DATA JADWAL_PRAKTIK
 INSERT INTO Jadwal_Praktik (id_pegawai, hari, jam_mulai, jam_selesai)
 VALUES
@@ -305,18 +288,20 @@ VALUES
 ('PG-2600008', 'Rabu', '08:00', '12:00'),
 ('PG-2600009', 'Kamis', '10:00', '14:00'),
 ('PG-2600010', 'Jumat', '08:00', '12:00');
-
-
+ 
+ 
 -- 9. INSERT DATA LAYANAN_MEDIS
 INSERT INTO Layanan_Medis (id_layanan, nama_layanan, tarif)
 VALUES
-('LY-2600001', 'Rawat Jalan', 150000),
-('LY-2600002', 'Pemeriksaan Umum', 100000),
-('LY-2600003', 'Pemeriksaan Anak', 175000),
-('LY-2600004', 'Pemeriksaan Gigi', 200000),
-('LY-2600005', 'Pemeriksaan Kulit', 180000);
-
+('1', 'Instalasi Gawat Darurat', 150000),
+('2', 'Rawat Jalan', 100000),
+('3', 'Rawat Inap', 175000),
+('4', 'Bedah & Intensif', 200000),
+('5', 'Penunjang Medis', 180000);
+ 
+ 
 -- 10. INSERT DATA KUNJUNGAN
+--     status_pembayaran disamakan dengan Tagihan_Medis (nomor 17)
 INSERT INTO Kunjungan
 (id_kunjungan, id_pasien, id_staf_admin, id_tenaga_medis,
  id_kunjungan_asal, tgl_kunjungan, keluhan_awal, status_pembayaran)
@@ -331,47 +316,47 @@ VALUES
  NULL, '2026-10-04', 'Ruam dan gatal pada kulit', 'Lunas'),
 ('KJ-2600005', 'PL-2600005', 'PG-2600005', 'PG-2600010',
  NULL, '2026-10-05', 'Pusing dan badan lemas', 'Belum Lunas');
-
-
+ 
+ 
 -- 11. INSERT DATA DETAIL_LAYANAN_KUNJUNGAN
 INSERT INTO Detail_Layanan_Kunjungan
 (id_kunjungan, id_layanan, subtotal_tarif)
 VALUES
-('KJ-2600001', 'LY-2600002', 100000),
-('KJ-2600002', 'LY-2600003', 175000),
-('KJ-2600003', 'LY-2600004', 200000),
-('KJ-2600004', 'LY-2600005', 180000),
-('KJ-2600005', 'LY-2600002', 100000);
-
-
+('KJ-2600001', '2', 100000),
+('KJ-2600002', '3', 175000),
+('KJ-2600003', '4', 200000),
+('KJ-2600004', '5', 180000),
+('KJ-2600005', '2', 100000);
+ 
+ 
 -- 12. INSERT DATA REKAM_MEDIS
 INSERT INTO Rekam_Medis
-(id_kunjungan, id_tenaga_medis, diagnosa, tindakan_medis)
+(id_rekam_medis, id_kunjungan, id_tenaga_medis, diagnosa, tindakan_medis)
 VALUES
-('KJ-2600001', 'PG-2600006',
+('RM-2600001', 'KJ-2600001', 'PG-2600006',
  'Demam akibat infeksi virus', 'Pemeriksaan umum dan pemberian obat'),
-('KJ-2600002', 'PG-2600007',
+('RM-2600002', 'KJ-2600002', 'PG-2600007',
  'Infeksi saluran pernapasan atas', 'Pemeriksaan dan terapi simptomatik'),
-('KJ-2600003', 'PG-2600008',
+('RM-2600003', 'KJ-2600003', 'PG-2600008',
  'Karies gigi', 'Pemeriksaan gigi dan pembersihan area gigi'),
-('KJ-2600004', 'PG-2600009',
+('RM-2600004', 'KJ-2600004', 'PG-2600009',
  'Dermatitis ringan', 'Pemeriksaan kulit dan pemberian terapi'),
-('KJ-2600005', 'PG-2600010',
+('RM-2600005', 'KJ-2600005', 'PG-2600010',
  'Kelelahan dan tekanan darah rendah', 'Pemeriksaan fisik dan edukasi kesehatan');
-
-
+ 
+ 
 -- 13. INSERT DATA OBAT
 INSERT INTO Obat
 (id_obat, nama_obat, golongan_obat, satuan, harga_satuan, stok, tgl_kedaluwarsa)
 VALUES
-('OB-2600001', 'Paracetamol', 'Bebas', 'Tablet', 2000, 500, '2027-12-31'),
-('OB-2600002', 'Amoxicillin', 'Keras', 'Kapsul', 3500, 300, '2027-10-31'),
-('OB-2600003', 'Vitamin C', 'Bebas', 'Tablet', 1500, 400, '2028-03-31'),
-('OB-2600004', 'Cetirizine', 'Bebas Terbatas', 'Tablet', 2500, 250, '2027-08-31'),
-('OB-2600005', 'Antasida', 'Bebas', 'Tablet', 1800, 350, '2028-01-31');
-
-
--- 14. INSERT DATA RESEP_OBAT
+('OB001', 'Paracetamol', 'Bebas', 'Tablet', 2000, 500, '2027-12-31'),
+('OB002', 'Amoxicillin', 'Keras', 'Kapsul', 3500, 300, '2027-10-31'),
+('OB003', 'Vitamin C', 'Bebas', 'Tablet', 1500, 400, '2028-03-31'),
+('OB004', 'Cetirizine', 'Bebas Terbatas', 'Tablet', 2500, 250, '2027-08-31'),
+('OB005', 'Antasida', 'Bebas', 'Tablet', 1800, 350, '2028-01-31');
+ 
+ 
+-- 14. INSERT DATA RESEP_OBAT (REVISI: id_kunjungan, tanpa id_pelanggan)
 INSERT INTO Resep_Obat
 (id_resep, id_kunjungan, id_apoteker,
  tgl_resep, status_proses, status_penebusan)
@@ -381,58 +366,68 @@ VALUES
 ('RO-2600002', 'KJ-2600002', 'PG-2600012',
  '2026-10-02', 'Selesai', 'Sudah Ditebus'),
 ('RO-2600003', 'KJ-2600003', 'PG-2600013',
- '2026-10-03', 'Selesai', 'Sudah Ditebus'),
+ '2026-10-03', 'Diproses', 'Belum Ditebus'),
 ('RO-2600004', 'KJ-2600004', 'PG-2600014',
  '2026-10-04', 'Selesai', 'Sudah Ditebus'),
 ('RO-2600005', 'KJ-2600005', 'PG-2600015',
- '2026-10-05', 'Selesai', 'Sudah Ditebus');
-
+ '2026-10-05', 'Menunggu', 'Belum Ditebus');
+ 
+ 
 -- 15. INSERT DATA DETAIL_RESEP_OBAT
 INSERT INTO Detail_Resep_Obat
 (id_resep, id_obat, jumlah, aturan_pakai, subtotal_harga)
 VALUES
-('RO-2600001', 'OB-2600001', 10, '3 kali sehari setelah makan', 20000),
-('RO-2600002', 'OB-2600002', 10, '3 kali sehari sesuai resep dokter', 35000),
-('RO-2600003', 'OB-2600003', 10, '1 kali sehari setelah makan', 15000),
-('RO-2600004', 'OB-2600004', 10, '1 kali sehari', 25000),
-('RO-2600005', 'OB-2600005', 10, '3 kali sehari setelah makan', 18000);
-
-
--- 16. INSERT DATA TAGIHAN_MEDIS
-INSERT INTO Tagihan_Medis
-(no_tagihan_medis, id_kunjungan, tgl_tagihan, total_biaya, status_pembayaran)
+('RO-2600001', 'OB001', 10, '3 kali sehari setelah makan', 20000),
+('RO-2600002', 'OB002', 10, '3 kali sehari sesuai resep dokter', 35000),
+('RO-2600003', 'OB003', 10, '1 kali sehari setelah makan', 15000),
+('RO-2600004', 'OB004', 10, '1 kali sehari', 25000),
+('RO-2600005', 'OB005', 10, '3 kali sehari setelah makan', 18000);
+ 
+ 
+-- 16. INSERT DATA TAGIHAN (BARU - superclass)
+--     no_tagihan memakai ID lama: TM- untuk tagihan medis, TO- untuk tagihan obat
+--     tgl_tagihan tagihan obat = tgl_penebusan pada versi sebelumnya
+INSERT INTO Tagihan
+(no_tagihan, tgl_tagihan, total_biaya, status_pembayaran)
 VALUES
-('TM-2600001', 'KJ-2600001', '2026-10-01', 100000, 'Lunas'),
-('TM-2600002', 'KJ-2600002', '2026-10-02', 175000, 'Lunas'),
-('TM-2600003', 'KJ-2600003', '2026-10-03', 200000, 'Belum Lunas'),
-('TM-2600004', 'KJ-2600004', '2026-10-04', 180000, 'Lunas'),
-('TM-2600005', 'KJ-2600005', '2026-10-05', 100000, 'Belum Lunas');
-
-
--- 17. INSERT DATA TAGIHAN_OBAT
-INSERT INTO Tagihan_Obat
-(no_tagihan_obat, id_resep, id_pelanggan, tgl_penebusan,
- total_biaya, status_pembayaran)
+('TM-2600001', '2026-10-01', 100000, 'Lunas'),
+('TM-2600002', '2026-10-02', 175000, 'Lunas'),
+('TM-2600003', '2026-10-03', 200000, 'Belum Lunas'),
+('TM-2600004', '2026-10-04', 180000, 'Lunas'),
+('TM-2600005', '2026-10-05', 100000, 'Belum Lunas'),
+('TO-2600001', '2026-10-01', 20000, 'Lunas'),
+('TO-2600002', '2026-10-02', 35000, 'Lunas'),
+('TO-2600003', '2026-10-03', 15000, 'Belum Lunas'),
+('TO-2600004', '2026-10-04', 25000, 'Lunas'),
+('TO-2600005', '2026-10-05', 18000, 'Belum Lunas');
+ 
+ 
+-- 17. INSERT DATA TAGIHAN_MEDIS (subclass)
+INSERT INTO Tagihan_Medis (no_tagihan, id_kunjungan)
 VALUES
-('TO-2600001', 'RO-2600001', 'PL-2600001', '2026-10-01', 20000, 'Lunas'),
-('TO-2600002', 'RO-2600002', 'PL-2600002', '2026-10-02', 35000, 'Lunas'),
-('TO-2600003', 'RO-2600003', 'PL-2600003', '2026-10-03', 15000, 'Belum Lunas'),
-('TO-2600004', 'RO-2600004', 'PL-2600004', '2026-10-04', 25000, 'Belum Lunas'),
-('TO-2600005', 'RO-2600005', 'PL-2600005', '2026-10-05', 18000, 'Belum Lunas');
-
-
--- 18. INSERT DATA PEMBAYARAN
+('TM-2600001', 'KJ-2600001'),
+('TM-2600002', 'KJ-2600002'),
+('TM-2600003', 'KJ-2600003'),
+('TM-2600004', 'KJ-2600004'),
+('TM-2600005', 'KJ-2600005');
+ 
+ 
+-- 18. INSERT DATA TAGIHAN_OBAT (subclass)
+INSERT INTO Tagihan_Obat (no_tagihan, id_resep, id_pelanggan)
+VALUES
+('TO-2600001', 'RO-2600001', 'PL-2600001'),
+('TO-2600002', 'RO-2600002', 'PL-2600002'),
+('TO-2600003', 'RO-2600003', 'PL-2600003'),
+('TO-2600004', 'RO-2600004', 'PL-2600004'),
+('TO-2600005', 'RO-2600005', 'PL-2600005');
+ 
+ 
+-- 19. INSERT DATA PEMBAYARAN (REVISI: satu kolom no_tagihan)
 INSERT INTO Pembayaran
-(id_pembayaran, no_tagihan_medis, no_tagihan_obat,
- id_kasir, tgl_bayar, jumlah_bayar, metode_pembayaran)
+(id_pembayaran, no_tagihan, id_kasir, tgl_bayar, jumlah_bayar, metode_pembayaran)
 VALUES
-('BY-2600001', 'TM-2600001', NULL, 'PG-2600016',
- '2026-10-01', 100000, 'Tunai'),
-('BY-2600002', NULL, 'TO-2600001', 'PG-2600017',
- '2026-10-01', 20000, 'QRIS'),
-('BY-2600003', 'TM-2600002', NULL, 'PG-2600018',
- '2026-10-02', 175000, 'Transfer'),
-('BY-2600004', NULL, 'TO-2600002', 'PG-2600019',
- '2026-10-02', 35000, 'Debit'),
-('BY-2600005', 'TM-2600004', NULL, 'PG-2600020',
- '2026-10-04', 180000, 'Tunai');
+('BY-2600001', 'TM-2600001', 'PG-2600016', '2026-10-01', 100000, 'Tunai'),
+('BY-2600002', 'TO-2600001', 'PG-2600017', '2026-10-01', 20000, 'QRIS'),
+('BY-2600003', 'TM-2600002', 'PG-2600018', '2026-10-02', 175000, 'Transfer'),
+('BY-2600004', 'TO-2600002', 'PG-2600019', '2026-10-02', 35000, 'Debit'),
+('BY-2600005', 'TM-2600004', 'PG-2600020', '2026-10-04', 180000, 'Tunai');
